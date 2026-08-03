@@ -28,6 +28,13 @@ export async function renderNode(node: HTMLElement, opts: RenderOptions): Promis
     features: { removeControlCharacter: false },
     // fonts are all system stacks — skipping the web-font sweep keeps export fast
     font: false,
+    // modern-screenshot awaits img.decode() on every image, but Chrome parks
+    // decode callbacks on the frame scheduler — in an occluded/背景 tab they
+    // may never fire, and each wait then burns the FULL timeout. The default
+    // is 30s, which turned a ~3s export into ~31s. All our resources are
+    // data: URLs (nothing actually loads), so a short cap is safe: pixels are
+    // decoded synchronously at drawImage time regardless of decode()'s fate.
+    timeout: 1500,
   })
 }
 

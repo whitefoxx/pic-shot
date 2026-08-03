@@ -71,6 +71,21 @@ Instagram、YouTube、Product Hunt、App Store 截图…），也可自定义宽
 **尺寸测量避开变换。** 代码块和社交卡片高度不定，靠 `ResizeObserver` 回填。
 测量用 `offsetHeight` 而不是 `getBoundingClientRect()`——后者会被舞台缩放污染，
 量出来的值又会反过来影响画布尺寸，形成收敛到 0 的反馈环。
+`ResizeObserver` 的 0×0 回调要忽略：被 `v-if` 拆下的元素会报 0×0，
+不过滤会把「适应画布」的缩放基准打成 0。
+
+**克隆状态不用 `structuredClone`。** 它对 Vue 的 reactive Proxy 直接抛
+`DataCloneError`，而且异常发生在事件 handler 里时表现为「点了没反应」的静默失效。
+场景模型本来就是可 JSON 序列化的，克隆一律 JSON 往返。
+
+**裁剪图片要显式 `max-width: none`。** Tailwind preflight 给 `img` 设了
+`max-width: 100%`，会把故意大于容器的裁剪图钳回去——宽度被钳、高度不钳，
+症状是画面偏移加单侧黑边，且只在裁剪比例越过容器时出现。
+
+**导出不等 `img.decode()`。** Chrome 把 decode 回调挂在帧调度器上，窗口被
+遮挡时可能永不派发；而 `modern-screenshot` 对每张图都 `await decode()`，默认
+30 秒超时——一次 3 秒的导出因此变成 31 秒。资源全是 `data:` URL 时把
+`timeout` 压到 1.5 秒即可，像素在 `drawImage` 时反正会同步解码。
 
 ## 目录
 

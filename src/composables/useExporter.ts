@@ -15,7 +15,12 @@ async function settle(node: HTMLElement) {
           }),
     ),
   )
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  // double-rAF lets the layout flush, but rAF never fires in an occluded tab —
+  // race it against a timer so export can't deadlock in the background
+  await Promise.race([
+    new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+    new Promise((r) => setTimeout(r, 200)),
+  ])
 }
 
 export function useExporter() {
