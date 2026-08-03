@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useEditorStore } from '@/stores/editor'
 import { clamp, loadImageSize, readFileAsDataUrl } from '@/lib/utils'
 import SceneRenderer from '@/components/scene/SceneRenderer.vue'
+import CropEditor from './CropEditor.vue'
+import type { CropRect } from '@/lib/image'
 import { ImagePlus } from 'lucide-vue-next'
 
 const store = useEditorStore()
@@ -13,11 +15,20 @@ const {
   contentSize,
   paddingPx,
   captionSpace,
+  reflectionSpace,
   fitScale,
   frameUnit,
   selectedAnnotation,
+  cropping,
   zoom,
 } = storeToRefs(store)
+
+const canvasAspect = computed(() => canvasSize.value.w / canvasSize.value.h)
+
+function applyCrop(crop: CropRect | null) {
+  scene.value.image.crop = crop
+  cropping.value = false
+}
 
 const wrap = ref<HTMLElement | null>(null)
 const box = ref({ w: 0, h: 0 })
@@ -27,10 +38,21 @@ const dragOver = ref(false)
 let ro: ResizeObserver | null = null
 onMounted(() => {
   ro = new ResizeObserver(([e]) => {
-    box.value = { w: e.contentRect.width, h: e.contentRect.height }
+    // a detached element reports 0×0; ignore it so leaving crop mode does not
+    // wipe the measurement the fit-to-stage zoom is derived from
+    const { width, height } = e.contentRect
+    if (!width || !height) return
+    box.value = { w: width, h: height }
   })
   if (wrap.value) ro.observe(wrap.value)
   window.addEventListener('paste', onPaste)
+})
+
+// the stage is torn down while the crop editor is open — rebind on the new node
+watch(wrap, (el) => {
+  if (!ro || !el) return
+  ro.disconnect()
+  ro.observe(el)
 })
 onBeforeUnmount(() => {
   ro?.disconnect()
@@ -137,7 +159,19 @@ function onWheel(e: WheelEvent) {
 </script>
 
 <template>
+  <CropEditor
+    v-if="cropping && scene.image.src"
+    :src="scene.image.src"
+    :natural-width="scene.image.naturalWidth"
+    :natural-height="scene.image.naturalHeight"
+    :crop="scene.image.crop"
+    :canvas-aspect="canvasAspect"
+    @apply="applyCrop"
+    @cancel="cropping = false"
+  />
+
   <div
+    v-else
     ref="wrap"
     class="relative flex h-full w-full items-center justify-center overflow-hidden"
     style="background: var(--app-stage)"
@@ -177,6 +211,7 @@ function onWheel(e: WheelEvent) {
           :content-h="contentSize.h"
           :padding-px="paddingPx"
           :caption-space="captionSpace"
+          :reflection-space="reflectionSpace"
           :fit-scale="fitScale"
           :u="frameUnit"
           interactive

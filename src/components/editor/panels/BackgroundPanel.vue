@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { Plus, Shuffle, Trash2 } from 'lucide-vue-next'
+import { Pipette, Plus, Shuffle, Trash2 } from 'lucide-vue-next'
 import { useEditorStore } from '@/stores/editor'
 import { BG_GROUPS, BG_PRESETS, presetSwatchCss } from '@/lib/background'
+import { extractPalette, paletteBackgrounds, type GeneratedBackground } from '@/lib/palette'
+import type { Background } from '@/types'
 import { deepMerge, loadImageSize, readFileAsDataUrl } from '@/lib/utils'
 import PanelSection from '@/components/ui/PanelSection.vue'
 import SliderField from '@/components/ui/SliderField.vue'
@@ -44,9 +46,82 @@ function addStop() {
   const list = bg.value.stops
   list.push({ color: list[list.length - 1]?.color ?? '#ffffff', pos: 50 })
 }
+
+// --- palette extraction -----------------------------------------------------
+
+/** prefer the screenshot; fall back to a background photo */
+const sourceImage = computed(
+  () => (scene.value.subjectKind === 'image' ? scene.value.image.src : null) ?? bg.value.imageSrc,
+)
+
+const palette = ref<string[]>([])
+const generated = ref<GeneratedBackground[]>([])
+const picking = ref(false)
+const tried = ref(false)
+
+async function pickPalette() {
+  if (!sourceImage.value) return
+  picking.value = true
+  tried.value = true
+  try {
+    palette.value = await extractPalette(sourceImage.value, 6)
+    generated.value = paletteBackgrounds(palette.value)
+  } catch {
+    palette.value = []
+    generated.value = []
+  } finally {
+    picking.value = false
+  }
+}
+
+function applyPatch(patch: Partial<Background>) {
+  // a mesh preset must not inherit stale stops from a gradient, and vice versa
+  deepMerge(scene.value.background as unknown as Record<string, unknown>, patch)
+}
 </script>
 
 <template>
+  <PanelSection v-if="sourceImage" title="从图片取色">
+    <button class="btn btn-soft btn-md w-full" :disabled="picking" @click="pickPalette">
+      <Pipette :size="14" />
+      {{ picking ? '正在分析…' : palette.length ? '重新取色' : '分析当前图片配色' }}
+    </button>
+
+    <template v-if="palette.length">
+      <div class="flex gap-1">
+        <button
+          v-for="c in palette"
+          :key="c"
+          class="h-7 flex-1 rounded-md transition-transform hover:scale-105"
+          :style="{ background: c, border: '1px solid var(--app-border-strong)' }"
+          :title="`${c}（点击设为纯色背景）`"
+          @click="
+            () => {
+              bg.kind = 'solid'
+              bg.color = c
+            }
+          "
+        />
+      </div>
+      <div class="grid grid-cols-5 gap-1.5">
+        <button
+          v-for="g in generated"
+          :key="g.id"
+          class="aspect-square rounded-lg transition-transform hover:scale-105"
+          :style="{ background: g.swatch, border: '1px solid var(--app-border-strong)' }"
+          :title="g.name"
+          @click="applyPatch(g.patch)"
+        />
+      </div>
+      <p class="text-[11.5px] leading-relaxed" style="color: var(--app-text-faint)">
+        上排是提取出的主色，下排是据此生成的背景，点一下直接套用。
+      </p>
+    </template>
+    <p v-else-if="tried" class="text-[11.5px]" style="color: var(--app-text-faint)">
+      这张图的颜色太单一，没法生成有区分度的配色。
+    </p>
+  </PanelSection>
+
   <PanelSection title="预设">
     <div class="flex flex-wrap gap-1">
       <button

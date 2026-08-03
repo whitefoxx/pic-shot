@@ -1,8 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ImageSubject } from '@/types'
+import { pixelatedSrc } from '@/lib/pixelate'
 
-const props = defineProps<{ image: ImageSubject; width: number; height: number }>()
+const props = defineProps<{
+  image: ImageSubject
+  width: number
+  height: number
+  /** when set, render a baked low-res copy for mosaic redaction */
+  pixelBlocks?: number
+}>()
+
+/** falls back to the original until the baked copy is ready */
+const src = computed(() => {
+  if (!props.pixelBlocks) return props.image.src
+  return pixelatedSrc(props.image.src, props.pixelBlocks) || props.image.src
+})
 
 const filter = computed(() => {
   const i = props.image
@@ -24,14 +37,7 @@ const transform = computed(() => {
 
 const inner = computed(() => {
   const c = props.image.crop
-  if (!c) {
-    return {
-      width: '100%',
-      height: '100%',
-      left: '0',
-      top: '0',
-    }
-  }
+  if (!c) return { width: '100%', height: '100%', left: '0', top: '0' }
   return {
     width: `${100 / c.w}%`,
     height: `${100 / c.h}%`,
@@ -42,17 +48,23 @@ const inner = computed(() => {
 </script>
 
 <template>
-  <div
-    class="relative overflow-hidden"
-    :style="{ width: `${width}px`, height: `${height}px` }"
-  >
+  <div class="relative overflow-hidden" :style="{ width: `${width}px`, height: `${height}px` }">
     <img
-      v-if="image.src"
-      :src="image.src"
+      v-if="src"
+      :src="src"
       alt=""
       draggable="false"
       class="absolute block object-cover"
-      :style="{ ...inner, filter, transform }"
+      :style="{
+        ...inner,
+        // a cropped image is deliberately larger than its box; the CSS reset's
+        // `img { max-width: 100% }` would otherwise clamp it and skew the crop
+        maxWidth: 'none',
+        maxHeight: 'none',
+        filter,
+        transform,
+        imageRendering: pixelBlocks ? 'pixelated' : undefined,
+      }"
     />
     <div
       v-else

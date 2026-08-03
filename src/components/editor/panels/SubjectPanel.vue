@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { FlipHorizontal2, FlipVertical2, Trash2, Upload } from 'lucide-vue-next'
+import { Crop, FlipHorizontal2, FlipVertical2, Trash2, Undo2, Upload } from 'lucide-vue-next'
 import { useEditorStore } from '@/stores/editor'
 import { loadImageSize, readFileAsDataUrl } from '@/lib/utils'
+import { croppedNaturalSize } from '@/lib/image'
 import { CODE_LANGS, CODE_THEMES } from '@/lib/highlighter'
 import PanelSection from '@/components/ui/PanelSection.vue'
 import SliderField from '@/components/ui/SliderField.vue'
@@ -62,7 +63,24 @@ function parseHighlight(v: string) {
       <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onMainFile" />
       <p v-if="scene.image.src" class="text-[11.5px]" style="color: var(--app-text-faint)">
         原图 {{ scene.image.naturalWidth }} × {{ scene.image.naturalHeight }}
+        <template v-if="scene.image.crop">
+          · 裁剪后 {{ croppedNaturalSize(scene.image).w }} ×
+          {{ croppedNaturalSize(scene.image).h }}
+        </template>
       </p>
+      <div v-if="scene.image.src" class="flex gap-1.5">
+        <button class="btn btn-soft btn-md flex-1" @click="store.cropping = true">
+          <Crop :size="14" /> 裁剪
+        </button>
+        <button
+          v-if="scene.image.crop"
+          class="btn btn-ghost btn-md !px-2"
+          title="清除裁剪"
+          @click="scene.image.crop = null"
+        >
+          <Undo2 :size="14" />
+        </button>
+      </div>
       <div class="grid grid-cols-2 gap-1.5">
         <button
           class="btn btn-soft btn-sm"

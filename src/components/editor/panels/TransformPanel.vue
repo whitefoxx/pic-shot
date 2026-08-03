@@ -90,6 +90,21 @@ function resetTransform() {
       <SliderField v-model="scene.shadow.y" label="垂直" :min="-120" :max="120" :reset="24" />
     </div>
     <ColorField v-model="scene.shadow.color" label="阴影颜色" />
+    <SliderField
+      v-model="scene.shadow.reflection"
+      label="倒影"
+      :min="0"
+      :max="80"
+      unit="%"
+      :reset="0"
+    />
+    <p
+      v-if="scene.shadow.reflection > 0"
+      class="text-[11.5px] leading-relaxed"
+      style="color: var(--app-text-faint)"
+    >
+      画布会自动在下方留出倒影的空间。
+    </p>
   </PanelSection>
 
   <PanelSection title="描边与内衬">

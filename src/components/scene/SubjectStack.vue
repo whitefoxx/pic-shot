@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Scene } from '@/types'
 import { getDevice } from '@/lib/devices'
+import { croppedNaturalSize } from '@/lib/image'
 import { withAlpha } from '@/lib/utils'
 import WindowFrame from './WindowFrame.vue'
 import DeviceFrame from './DeviceFrame.vue'
@@ -17,15 +18,19 @@ const props = defineProps<{
   /** proportional unit for chrome sizing */
   u: number
   withShadow?: boolean
+  /** mosaic block count, used by the redaction duplicate layers */
+  pixelBlocks?: number
 }>()
 
 const device = computed(() => getDevice(props.scene.frame.device))
 const t = computed(() => props.scene.transform)
 
 const imageHeight = computed(() => {
-  const img = props.scene.image
-  if (!img.naturalWidth) return Math.round(props.width * 0.62)
-  return Math.round((props.width * img.naturalHeight) / img.naturalWidth)
+  // must follow the *cropped* aspect, otherwise the box and the inner image
+  // disagree and the crop renders offset with empty bands
+  const nat = croppedNaturalSize(props.scene.image)
+  if (!nat.w) return Math.round(props.width * 0.62)
+  return Math.round((props.width * nat.h) / nat.w)
 })
 
 const insetPx = computed(() => (t.value.inset / 100) * props.width)
@@ -59,6 +64,7 @@ const ringStyle = computed(() => {
         :image="scene.image"
         :width="device.screen[0]"
         :height="device.screen[1]"
+        :pixel-blocks="pixelBlocks"
       />
       <div v-else class="flex h-full w-full items-center justify-center overflow-hidden">
         <div :style="{ transform: `scale(${device.screen[0] / width})`, transformOrigin: 'center' }">
@@ -96,6 +102,7 @@ const ringStyle = computed(() => {
               :image="scene.image"
               :width="width"
               :height="imageHeight"
+              :pixel-blocks="pixelBlocks"
             />
             <CodeSubject v-else-if="scene.subjectKind === 'code'" :code="scene.code" :width="width" />
             <SocialSubject

@@ -11,11 +11,16 @@ export function round(v: number, digits = 2): number {
   return Math.round(v * f) / f
 }
 
-/** deep clone that works for our plain JSON scene */
+/**
+ * Deep clone for our plain-JSON scene data.
+ *
+ * Deliberately NOT structuredClone: almost every value we clone here is a Vue
+ * reactive Proxy, and structuredClone throws DataCloneError on proxies. The
+ * scene model is JSON-serialisable by contract, so a round-trip is both correct
+ * and proxy-safe.
+ */
 export function clone<T>(v: T): T {
-  return typeof structuredClone === 'function'
-    ? structuredClone(v)
-    : (JSON.parse(JSON.stringify(v)) as T)
+  return JSON.parse(JSON.stringify(v)) as T
 }
 
 /** recursive merge of a partial patch into a target object (arrays replaced) */
@@ -72,6 +77,54 @@ export function withAlpha(color: string, alpha: number): string {
 export function isLight(color: string): boolean {
   const [r, g, b] = hexToRgb(color)
   return (r * 299 + g * 587 + b * 114) / 1000 > 150
+}
+
+export function rgbToHex(r: number, g: number, b: number): string {
+  const c = (n: number) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0')
+  return `#${c(r)}${c(g)}${c(b)}`
+}
+
+/** returns h 0..360, s 0..1, l 0..1 */
+export function hexToHsl(hex: string): [number, number, number] {
+  const [r, g, b] = hexToRgb(hex).map((v) => v / 255) as [number, number, number]
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  const d = max - min
+  if (!d) return [0, 0, l]
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  let h: number
+  if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60
+  else if (max === g) h = ((b - r) / d + 2) * 60
+  else h = ((r - g) / d + 4) * 60
+  return [h, s, l]
+}
+
+export function hslToHex(h: number, s: number, l: number): string {
+  h = ((h % 360) + 360) % 360
+  s = clamp(s, 0, 1)
+  l = clamp(l, 0, 1)
+  const c = (1 - Math.abs(2 * l - 1)) * s
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
+  const m = l - c / 2
+  const seg = Math.floor(h / 60) % 6
+  const [r, g, b] = (
+    [
+      [c, x, 0],
+      [x, c, 0],
+      [0, c, x],
+      [0, x, c],
+      [x, 0, c],
+      [c, 0, x],
+    ] as const
+  )[seg]
+  return rgbToHex((r + m) * 255, (g + m) * 255, (b + m) * 255)
+}
+
+/** shift lightness by `delta` (-1..1), optionally forcing a saturation floor */
+export function shade(hex: string, delta: number, minSat = 0): string {
+  const [h, s, l] = hexToHsl(hex)
+  return hslToHex(h, Math.max(s, minSat), clamp(l + delta, 0.03, 0.97))
 }
 
 // --- file helpers -----------------------------------------------------------

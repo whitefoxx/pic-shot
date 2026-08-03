@@ -15,7 +15,7 @@ import {
   Type,
 } from 'lucide-vue-next'
 import { useEditorStore } from '@/stores/editor'
-import type { AnnotationKind } from '@/types'
+import type { Annotation, AnnotationKind } from '@/types'
 import { readFileAsDataUrl } from '@/lib/utils'
 import PanelSection from '@/components/ui/PanelSection.vue'
 import SliderField from '@/components/ui/SliderField.vue'
@@ -57,6 +57,26 @@ async function addSticker(e: Event) {
 function add(kind: AnnotationKind) {
   if (kind === 'image') return stickerInput.value?.click()
   store.addAnnotation(kind)
+}
+
+type RedactMode = 'blur' | 'mosaic' | 'block'
+
+function redactMode(a: Annotation): RedactMode {
+  if (a.fill !== 'transparent') return 'block'
+  return a.pixelate > 0 ? 'mosaic' : 'blur'
+}
+
+function setRedactMode(a: Annotation, mode: string) {
+  if (mode === 'block') {
+    a.fill = '#111827'
+    a.pixelate = 0
+  } else if (mode === 'mosaic') {
+    a.fill = 'transparent'
+    a.pixelate = a.pixelate || 48
+  } else {
+    a.fill = 'transparent'
+    a.pixelate = 0
+  }
 }
 </script>
 
@@ -157,22 +177,33 @@ function add(kind: AnnotationKind) {
 
     <template v-if="current.kind === 'blur'">
       <SegmentedField
-        :model-value="current.fill === 'transparent' ? 'blur' : 'block'"
+        :model-value="redactMode(current)"
         label="打码方式"
         :options="[
           { value: 'blur', label: '模糊' },
+          { value: 'mosaic', label: '马赛克' },
           { value: 'block', label: '色块' },
         ]"
-        @update:model-value="current.fill = $event === 'blur' ? 'transparent' : '#111827'"
+        @update:model-value="setRedactMode(current, $event)"
       />
       <SliderField
-        v-if="current.fill === 'transparent'"
+        v-if="redactMode(current) === 'blur'"
         v-model="current.blurAmount"
         label="模糊强度"
         :min="2"
         :max="40"
         unit="px"
       />
+      <template v-else-if="redactMode(current) === 'mosaic'">
+        <SliderField v-model="current.pixelate" label="马赛克格数" :min="8" :max="160" :reset="48" />
+        <p
+          v-if="scene.subjectKind !== 'image'"
+          class="text-[11.5px] leading-relaxed"
+          style="color: var(--app-text-faint)"
+        >
+          马赛克需要有底图才能生成，当前主体不是图片，会自动退回模糊。
+        </p>
+      </template>
       <ColorField v-else v-model="current.fill" label="色块颜色" />
     </template>
 

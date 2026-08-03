@@ -18,6 +18,7 @@ const {
   contentSize,
   paddingPx,
   captionSpace,
+  reflectionSpace,
   fitScale,
   frameUnit,
   selectedAnnotation,
@@ -104,6 +105,7 @@ function onKey(e: KeyboardEvent) {
           :content-h="contentSize.h"
           :padding-px="paddingPx"
           :caption-space="captionSpace"
+          :reflection-space="reflectionSpace"
           :fit-scale="fitScale"
           :u="frameUnit"
           :transparent-bg="store.exportSettings.transparent && store.exportSettings.format === 'png'"

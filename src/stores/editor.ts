@@ -5,6 +5,7 @@ import { createScene, DEFAULT_EXPORT, SHADOW_PRESETS } from '@/lib/defaults'
 import { findRatio } from '@/lib/canvasSizes'
 import { deviceOuterSize, getDevice } from '@/lib/devices'
 import { getFrame } from '@/lib/frames'
+import { croppedNaturalSize } from '@/lib/image'
 import { clamp, clone, deepMerge, uid } from '@/lib/utils'
 
 const STORAGE_KEY = 'picshot.scene.v1'
@@ -21,6 +22,8 @@ export const useEditorStore = defineStore('editor', () => {
 
   const selectedAnnotation = ref<string | null>(null)
   const activePanel = ref<string>('subject')
+  /** the stage swaps to the crop editor while this is on */
+  const cropping = ref(false)
   const zoom = ref<number>(0) // 0 = fit
   const isExporting = ref(false)
   const stageEl = shallowRef<HTMLElement | null>(null)
@@ -99,8 +102,9 @@ export const useEditorStore = defineStore('editor', () => {
     const device = getDevice(s.frame.device)
     if (device) return deviceOuterSize(device)
     if (s.subjectKind === 'image' && s.image.naturalWidth) {
-      const ratio = s.image.naturalHeight / s.image.naturalWidth
-      const w = clamp(s.image.naturalWidth, AUTO_MIN, AUTO_MAX)
+      const nat = croppedNaturalSize(s.image)
+      const ratio = nat.h / nat.w
+      const w = clamp(nat.w, AUTO_MIN, AUTO_MAX)
       return { w, h: Math.round(w * ratio + frameBarHeight(w)) }
     }
     if (s.subjectKind === 'code') return { w: 860, h: 0 } // height measured at runtime
@@ -114,7 +118,7 @@ export const useEditorStore = defineStore('editor', () => {
   const subjectWidth = computed(() => {
     const s = scene.value
     if (s.subjectKind === 'image' && s.image.naturalWidth)
-      return clamp(s.image.naturalWidth, AUTO_MIN, AUTO_MAX)
+      return clamp(croppedNaturalSize(s.image).w, AUTO_MIN, AUTO_MAX)
     if (s.subjectKind === 'code') return 860
     if (s.subjectKind === 'social') return 620
     if (s.subjectKind === 'qr') return s.qr.size
@@ -155,8 +159,15 @@ export const useEditorStore = defineStore('editor', () => {
     const pad = (t.padding / 100) * Math.sqrt(cw * ch)
     return {
       w: Math.max(64, Math.round(cw + pad * 2)),
-      h: Math.max(64, Math.round(ch + pad * 2 + captionSpace.value)),
+      h: Math.max(64, Math.round(ch + pad * 2 + captionSpace.value + reflectionSpace.value)),
     }
+  })
+
+  /** vertical room the mirrored copy needs below the subject */
+  const reflectionSpace = computed(() => {
+    const r = scene.value.shadow.reflection
+    if (!r) return 0
+    return contentSize.value.h * (scene.value.transform.scale / 100) * 0.55 * (r / 100)
   })
 
   /** vertical room reserved for the caption block */
@@ -178,7 +189,7 @@ export const useEditorStore = defineStore('editor', () => {
     const { w: cw, h: ch } = canvasSize.value
     const pad = paddingPx.value
     const availW = Math.max(1, cw - pad * 2)
-    const availH = Math.max(1, ch - pad * 2 - captionSpace.value)
+    const availH = Math.max(1, ch - pad * 2 - captionSpace.value - reflectionSpace.value)
     const { w, h } = contentSize.value
     return Math.min(1, availW / w, availH / h)
   })
@@ -335,8 +346,10 @@ export const useEditorStore = defineStore('editor', () => {
     contentSize,
     paddingPx,
     captionSpace,
+    reflectionSpace,
     fitScale,
     frameUnit,
+    cropping,
     patch,
     resetScene,
     setTool,

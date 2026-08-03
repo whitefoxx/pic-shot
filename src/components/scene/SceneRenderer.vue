@@ -14,6 +14,7 @@ const props = defineProps<{
   contentH: number
   paddingPx: number
   captionSpace: number
+  reflectionSpace: number
   fitScale: number
   u: number
   interactive?: boolean
@@ -56,14 +57,27 @@ const subjectTransform = computed(() => {
 
 const contentLayerStyle = computed(() => ({
   paddingTop: `${props.paddingPx + (props.scene.caption.position === 'top' ? props.captionSpace : 0)}px`,
-  paddingBottom: `${props.paddingPx + (props.scene.caption.position === 'bottom' ? props.captionSpace : 0)}px`,
+  paddingBottom: `${
+    props.paddingPx +
+    (props.scene.caption.position === 'bottom' ? props.captionSpace : 0) +
+    props.reflectionSpace
+  }px`,
   paddingLeft: `${props.paddingPx}px`,
   paddingRight: `${props.paddingPx}px`,
 }))
 
-const blurLayers = computed(() =>
+/** mosaic only has a source to bake from when the subject is an image */
+const canMosaic = computed(() => props.scene.subjectKind === 'image' && !!props.scene.image.src)
+
+const redactions = computed(() =>
   props.scene.annotations.filter((a) => a.kind === 'blur' && a.fill === 'transparent'),
 )
+const blurLayers = computed(() =>
+  redactions.value.filter((a) => !a.pixelate || !canMosaic.value),
+)
+const mosaicLayers = computed(() => redactions.value.filter((a) => a.pixelate && canMosaic.value))
+
+const reflection = computed(() => props.scene.shadow.reflection)
 
 function clipFor(a: Annotation) {
   const l = Math.min(a.x, a.x + a.w)
@@ -172,8 +186,25 @@ onBeforeUnmount(() => ro?.disconnect())
       @pointerdown="emit('subject-pointerdown', $event)"
     >
       <div :style="{ transform: subjectTransform, transformStyle: 'preserve-3d' }">
-        <div ref="stackEl">
+        <div ref="stackEl" class="relative">
           <SubjectStack :scene="scene" :width="contentW" :u="u" with-shadow />
+
+          <!-- mirrored copy sitting directly under the subject -->
+          <div
+            v-if="reflection"
+            class="pointer-events-none absolute inset-x-0 overflow-hidden"
+            :style="{
+              top: '100%',
+              height: `${contentH * 0.55}px`,
+              opacity: reflection / 100,
+              maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.85), transparent 92%)',
+              WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.85), transparent 92%)',
+            }"
+          >
+            <div :style="{ height: `${contentH}px`, transform: 'scaleY(-1)' }">
+              <SubjectStack :scene="scene" :width="contentW" :u="u" />
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -187,6 +218,18 @@ onBeforeUnmount(() => ro?.disconnect())
     >
       <div :style="{ transform: subjectTransform, transformStyle: 'preserve-3d' }">
         <SubjectStack :scene="scene" :width="contentW" :u="u" />
+      </div>
+    </div>
+
+    <!-- ── mosaic duplicates for redaction ────────────── -->
+    <div
+      v-for="a in mosaicLayers"
+      :key="a.id"
+      class="pointer-events-none absolute inset-0 flex items-center justify-center"
+      :style="{ ...contentLayerStyle, clipPath: clipFor(a) }"
+    >
+      <div :style="{ transform: subjectTransform, transformStyle: 'preserve-3d' }">
+        <SubjectStack :scene="scene" :width="contentW" :u="u" :pixel-blocks="a.pixelate" />
       </div>
     </div>
 
