@@ -21,6 +21,15 @@ const props = defineProps<{
   selected?: string | null
   /** hide the background so the export comes out transparent */
   transparentBg?: boolean
+  /**
+   * Which half of the scene to draw. The video exporter rasterises `bg` and
+   * `fg` separately so it can move them independently; everything else uses
+   * the default `all`.
+   */
+  layer?: 'all' | 'bg' | 'fg'
+  /** live animation poses, applied as CSS transforms on the two layers */
+  motionBg?: Record<string, string>
+  motionFg?: Record<string, string>
 }>()
 
 const emit = defineEmits<{
@@ -120,7 +129,11 @@ onBeforeUnmount(() => ro?.disconnect())
 <template>
   <div class="ps-canvas relative overflow-hidden" :style="canvasStyle">
     <!-- ── background ─────────────────────────────────── -->
-    <template v-if="!transparentBg && bg.kind !== 'transparent'">
+    <div
+      v-if="layer !== 'fg' && !transparentBg && bg.kind !== 'transparent'"
+      class="absolute inset-0"
+      :style="motionBg"
+    >
       <div class="absolute inset-0" :style="baseLayerStyle(bg)" />
       <div v-if="bg.kind === 'image' && bg.imageSrc" class="absolute inset-0 overflow-hidden">
         <img
@@ -137,115 +150,119 @@ onBeforeUnmount(() => ro?.disconnect())
       <div v-if="patternStyle(bg)" class="absolute inset-0" :style="patternStyle(bg)!" />
       <div v-if="vignetteStyle(bg)" class="absolute inset-0" :style="vignetteStyle(bg)!" />
       <div v-if="grainStyle(bg)" class="absolute inset-0" :style="grainStyle(bg)!" />
-    </template>
-
-    <!-- ── caption ────────────────────────────────────── -->
-    <div
-      v-if="scene.caption.enabled"
-      class="absolute inset-x-0 flex flex-col"
-      :style="{
-        [scene.caption.position === 'top' ? 'top' : 'bottom']: `${paddingPx * 0.6}px`,
-        padding: `0 ${paddingPx}px`,
-        alignItems:
-          scene.caption.align === 'center'
-            ? 'center'
-            : scene.caption.align === 'right'
-              ? 'flex-end'
-              : 'flex-start',
-        textAlign: scene.caption.align,
-        gap: `${scene.caption.gap * 0.25}px`,
-      }"
-    >
-      <div
-        :style="{
-          color: scene.caption.color,
-          fontSize: `${scene.caption.titleSize}px`,
-          fontWeight: scene.caption.fontWeight,
-          lineHeight: 1.25,
-          letterSpacing: '-0.02em',
-        }"
-      >
-        {{ scene.caption.title }}
-      </div>
-      <div
-        v-if="scene.caption.subtitle"
-        :style="{
-          color: scene.caption.subtitleColor,
-          fontSize: `${scene.caption.subtitleSize}px`,
-          lineHeight: 1.4,
-        }"
-      >
-        {{ scene.caption.subtitle }}
-      </div>
     </div>
 
-    <!-- ── subject ────────────────────────────────────── -->
-    <div
-      class="absolute inset-0 flex items-center justify-center"
-      :style="contentLayerStyle"
-      @pointerdown="emit('subject-pointerdown', $event)"
-    >
-      <div :style="{ transform: subjectTransform, transformStyle: 'preserve-3d' }">
-        <div ref="stackEl" class="relative">
-          <SubjectStack :scene="scene" :width="contentW" :u="u" with-shadow />
+    <!-- everything that is not the background moves as one block, so the whole
+         composition animates together and the exporter only needs two rasters -->
+    <div v-if="layer !== 'bg'" class="absolute inset-0" :style="motionFg">
+      <!-- ── caption ────────────────────────────────────── -->
+      <div
+        v-if="scene.caption.enabled"
+        class="absolute inset-x-0 flex flex-col"
+        :style="{
+          [scene.caption.position === 'top' ? 'top' : 'bottom']: `${paddingPx * 0.6}px`,
+          padding: `0 ${paddingPx}px`,
+          alignItems:
+            scene.caption.align === 'center'
+              ? 'center'
+              : scene.caption.align === 'right'
+                ? 'flex-end'
+                : 'flex-start',
+          textAlign: scene.caption.align,
+          gap: `${scene.caption.gap * 0.25}px`,
+        }"
+      >
+        <div
+          :style="{
+            color: scene.caption.color,
+            fontSize: `${scene.caption.titleSize}px`,
+            fontWeight: scene.caption.fontWeight,
+            lineHeight: 1.25,
+            letterSpacing: '-0.02em',
+          }"
+        >
+          {{ scene.caption.title }}
+        </div>
+        <div
+          v-if="scene.caption.subtitle"
+          :style="{
+            color: scene.caption.subtitleColor,
+            fontSize: `${scene.caption.subtitleSize}px`,
+            lineHeight: 1.4,
+          }"
+        >
+          {{ scene.caption.subtitle }}
+        </div>
+      </div>
 
-          <!-- mirrored copy sitting directly under the subject -->
-          <div
-            v-if="reflection"
-            class="pointer-events-none absolute inset-x-0 overflow-hidden"
-            :style="{
-              top: '100%',
-              height: `${contentH * 0.55}px`,
-              opacity: reflection / 100,
-              maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.85), transparent 92%)',
-              WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.85), transparent 92%)',
-            }"
-          >
-            <div :style="{ height: `${contentH}px`, transform: 'scaleY(-1)' }">
-              <SubjectStack :scene="scene" :width="contentW" :u="u" />
+      <!-- ── subject ────────────────────────────────────── -->
+      <div
+        class="absolute inset-0 flex items-center justify-center"
+        :style="contentLayerStyle"
+        @pointerdown="emit('subject-pointerdown', $event)"
+      >
+        <div :style="{ transform: subjectTransform, transformStyle: 'preserve-3d' }">
+          <div ref="stackEl" class="relative">
+            <SubjectStack :scene="scene" :width="contentW" :u="u" with-shadow />
+
+            <!-- mirrored copy sitting directly under the subject -->
+            <div
+              v-if="reflection"
+              class="pointer-events-none absolute inset-x-0 overflow-hidden"
+              :style="{
+                top: '100%',
+                height: `${contentH * 0.55}px`,
+                opacity: reflection / 100,
+                maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.85), transparent 92%)',
+                WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.85), transparent 92%)',
+              }"
+            >
+              <div :style="{ height: `${contentH}px`, transform: 'scaleY(-1)' }">
+                <SubjectStack :scene="scene" :width="contentW" :u="u" />
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- ── blurred duplicates for redaction ───────────── -->
-    <div
-      v-for="a in blurLayers"
-      :key="a.id"
-      class="pointer-events-none absolute inset-0 flex items-center justify-center"
-      :style="{ ...contentLayerStyle, filter: `blur(${a.blurAmount}px)`, clipPath: clipFor(a) }"
-    >
-      <div :style="{ transform: subjectTransform, transformStyle: 'preserve-3d' }">
-        <SubjectStack :scene="scene" :width="contentW" :u="u" />
+      <!-- ── blurred duplicates for redaction ───────────── -->
+      <div
+        v-for="a in blurLayers"
+        :key="a.id"
+        class="pointer-events-none absolute inset-0 flex items-center justify-center"
+        :style="{ ...contentLayerStyle, filter: `blur(${a.blurAmount}px)`, clipPath: clipFor(a) }"
+      >
+        <div :style="{ transform: subjectTransform, transformStyle: 'preserve-3d' }">
+          <SubjectStack :scene="scene" :width="contentW" :u="u" />
+        </div>
       </div>
-    </div>
 
-    <!-- ── mosaic duplicates for redaction ────────────── -->
-    <div
-      v-for="a in mosaicLayers"
-      :key="a.id"
-      class="pointer-events-none absolute inset-0 flex items-center justify-center"
-      :style="{ ...contentLayerStyle, clipPath: clipFor(a) }"
-    >
-      <div :style="{ transform: subjectTransform, transformStyle: 'preserve-3d' }">
-        <SubjectStack :scene="scene" :width="contentW" :u="u" :pixel-blocks="a.pixelate" />
+      <!-- ── mosaic duplicates for redaction ────────────── -->
+      <div
+        v-for="a in mosaicLayers"
+        :key="a.id"
+        class="pointer-events-none absolute inset-0 flex items-center justify-center"
+        :style="{ ...contentLayerStyle, clipPath: clipFor(a) }"
+      >
+        <div :style="{ transform: subjectTransform, transformStyle: 'preserve-3d' }">
+          <SubjectStack :scene="scene" :width="contentW" :u="u" :pixel-blocks="a.pixelate" />
+        </div>
       </div>
+
+      <!-- ── annotations ────────────────────────────────── -->
+      <AnnotationLayer
+        :annotations="scene.annotations"
+        :canvas-w="canvasW"
+        :canvas-h="canvasH"
+        :interactive="interactive"
+        :selected="selected"
+        @select="emit('select', $event)"
+        @update="(id, p) => emit('update', id, p)"
+        @commit="emit('commit')"
+      />
+
+      <!-- ── watermark ──────────────────────────────────── -->
+      <WatermarkLayer :watermark="scene.watermark" :canvas-w="canvasW" />
     </div>
-
-    <!-- ── annotations ────────────────────────────────── -->
-    <AnnotationLayer
-      :annotations="scene.annotations"
-      :canvas-w="canvasW"
-      :canvas-h="canvasH"
-      :interactive="interactive"
-      :selected="selected"
-      @select="emit('select', $event)"
-      @update="(id, p) => emit('update', id, p)"
-      @commit="emit('commit')"
-    />
-
-    <!-- ── watermark ──────────────────────────────────── -->
-    <WatermarkLayer :watermark="scene.watermark" :canvas-w="canvasW" />
   </div>
 </template>

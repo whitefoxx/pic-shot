@@ -1,4 +1,4 @@
-import type { Scene, ExportSettings, ToolId } from '@/types'
+import type { Scene, ExportSettings, ToolId, VideoSettings } from '@/types'
 
 export const SAMPLE_CODE = `// 把任何东西变成好看的图
 export async function beautify(input: Blob) {
@@ -177,6 +177,14 @@ export function createScene(tool: ToolId = 'screenshot'): Scene {
       rotate: 0,
       tiled: false,
     },
+    motion: {
+      preset: 'none',
+      duration: 1.2,
+      delay: 0.15,
+      hold: 0.8,
+      ease: 'auto',
+      loop: true,
+    },
   }
 }
 
@@ -186,6 +194,13 @@ export const DEFAULT_EXPORT: ExportSettings = {
   quality: 92,
   fileName: 'picshot',
   transparent: false,
+}
+
+export const DEFAULT_VIDEO: VideoSettings = {
+  format: 'mp4',
+  fps: 30,
+  quality: 'high',
+  scale: 1,
 }
 
 export const SHADOW_PRESETS: Record<

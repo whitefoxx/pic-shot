@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useEditorStore } from '@/stores/editor'
+import { useMotionStore } from '@/stores/motion'
 import { clamp, loadImageSize, readFileAsDataUrl } from '@/lib/utils'
 import SceneRenderer from '@/components/scene/SceneRenderer.vue'
 import CropEditor from './CropEditor.vue'
@@ -9,6 +10,7 @@ import type { CropRect } from '@/lib/image'
 import { ImagePlus } from 'lucide-vue-next'
 
 const store = useEditorStore()
+const motion = useMotionStore()
 const {
   scene,
   canvasSize,
@@ -216,6 +218,8 @@ function onWheel(e: WheelEvent) {
           :reflection-space="reflectionSpace"
           :fit-scale="fitScale"
           :u="frameUnit"
+          :motion-bg="motion.bgStyle"
+          :motion-fg="motion.fgStyle"
           interactive
           :selected="selectedAnnotation"
           @measure="store.measured = $event"

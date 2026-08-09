@@ -38,6 +38,26 @@ export async function renderNode(node: HTMLElement, opts: RenderOptions): Promis
   })
 }
 
+/** wait for the images inside a node to finish loading, then for one layout flush */
+export async function settleNode(node: HTMLElement) {
+  const imgs = Array.from(node.querySelectorAll('img'))
+  await Promise.all(
+    imgs.map((img) =>
+      img.complete
+        ? Promise.resolve()
+        : new Promise<void>((r) => {
+            img.onload = img.onerror = () => r()
+          }),
+    ),
+  )
+  // double-rAF lets the layout flush, but rAF never fires in an occluded tab —
+  // race it against a timer so export can't deadlock in the background
+  await Promise.race([
+    new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+    new Promise((r) => setTimeout(r, 200)),
+  ])
+}
+
 export function exportFileName(settings: ExportSettings): string {
   const base = (settings.fileName || 'picshot').replace(/[\\/:*?"<>|]/g, '-')
   const ext = settings.format === 'jpeg' ? 'jpg' : settings.format

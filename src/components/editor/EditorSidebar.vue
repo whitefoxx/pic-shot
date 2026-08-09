@@ -7,6 +7,7 @@ import {
   Crop,
   Download,
   Image as ImageIcon,
+  Film,
   Move3d,
   Palette,
   PenLine,
@@ -24,6 +25,7 @@ import TransformPanel from './panels/TransformPanel.vue'
 import AnnotatePanel from './panels/AnnotatePanel.vue'
 import TextPanel from './panels/TextPanel.vue'
 import CanvasPanel from './panels/CanvasPanel.vue'
+import MotionPanel from './panels/MotionPanel.vue'
 import ExportPanel from './panels/ExportPanel.vue'
 
 const store = useEditorStore()
@@ -66,6 +68,7 @@ const TABS = computed(() => [
   { id: 'annotate', label: '标注', icon: PenLine, comp: AnnotatePanel },
   { id: 'text', label: '文字', icon: Type, comp: TextPanel },
   { id: 'canvas', label: '画布', icon: Crop, comp: CanvasPanel },
+  { id: 'motion', label: '动效', icon: Film, comp: MotionPanel },
   { id: 'export', label: '导出', icon: Download, comp: ExportPanel },
 ])
 

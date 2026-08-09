@@ -314,6 +314,23 @@ export interface CaptionConfig {
   gap: number
 }
 
+// --- motion -----------------------------------------------------------------
+
+export interface MotionConfig {
+  /** id from MOTION_PRESETS, or 'none' */
+  preset: string
+  /** length of the animation body, seconds */
+  duration: number
+  /** still frames before it starts, seconds */
+  delay: number
+  /** still frames after it lands, seconds */
+  hold: number
+  /** easing override; 'auto' keeps each keyframe's own curve */
+  ease: string
+  /** loop the preview on the stage */
+  loop: boolean
+}
+
 // --- scene ------------------------------------------------------------------
 
 export interface Scene {
@@ -332,6 +349,7 @@ export interface Scene {
   caption: CaptionConfig
   annotations: Annotation[]
   watermark: Watermark
+  motion: MotionConfig
 }
 
 export interface ExportSettings {
@@ -340,6 +358,14 @@ export interface ExportSettings {
   quality: number
   fileName: string
   transparent: boolean
+}
+
+export interface VideoSettings {
+  format: 'mp4' | 'webm'
+  fps: number
+  quality: 'high' | 'medium' | 'low'
+  /** resolution multiplier over the canvas size */
+  scale: number
 }
 
 export interface Template {

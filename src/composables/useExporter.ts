@@ -1,27 +1,7 @@
 import { nextTick } from 'vue'
 import { useEditorStore } from '@/stores/editor'
-import { copyBlobToClipboard, exportFileName, renderNode, saveBlob } from '@/lib/export'
+import { copyBlobToClipboard, exportFileName, renderNode, saveBlob, settleNode } from '@/lib/export'
 import { useToast } from './useToast'
-
-/** wait for images inside the export node to finish decoding */
-async function settle(node: HTMLElement) {
-  const imgs = Array.from(node.querySelectorAll('img'))
-  await Promise.all(
-    imgs.map((img) =>
-      img.complete
-        ? Promise.resolve()
-        : new Promise<void>((r) => {
-            img.onload = img.onerror = () => r()
-          }),
-    ),
-  )
-  // double-rAF lets the layout flush, but rAF never fires in an occluded tab —
-  // race it against a timer so export can't deadlock in the background
-  await Promise.race([
-    new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
-    new Promise((r) => setTimeout(r, 200)),
-  ])
-}
 
 export function useExporter() {
   const store = useEditorStore()
@@ -36,7 +16,7 @@ export function useExporter() {
     store.isExporting = true
     try {
       await nextTick()
-      await settle(node)
+      await settleNode(node)
       return await renderNode(node, {
         width: store.canvasSize.w,
         height: store.canvasSize.h,
