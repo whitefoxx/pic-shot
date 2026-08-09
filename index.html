@@ -9,6 +9,33 @@
       name="description"
       content="纯前端截图美化器：渐变背景、窗口与设备外壳、3D 倾斜、阴影、标注、代码图、社交帖截图、二维码，一键导出。"
     />
+    <meta name="theme-color" content="#1e1b4b" />
+
+    <!--
+      分享卡片。og:image 与 og:url 用的是相对路径，微信 / X / Facebook 的抓取器多数
+      要求绝对 URL —— 域名定下来之后必须改成 https://<domain>/og.jpg 的完整形式，
+      并用各平台的调试器实测一遍（贴到聊天窗口里自己看一眼是最便宜的冒烟测试）。
+    -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PicShot" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content="PicShot — 把截图变成好看的图" />
+    <meta
+      property="og:description"
+      content="纯前端截图美化器：渐变背景、窗口与设备外壳、3D 倾斜、阴影、标注、代码图、社交帖截图、二维码，一键导出。图片不上传任何服务器。"
+    />
+    <meta property="og:image" content="/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="PicShot：把随手截的图，变成能发出去的图" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="PicShot — 把截图变成好看的图" />
+    <meta
+      name="twitter:description"
+      content="纯前端截图美化器。渐变背景、设备外壳、3D 倾斜、标注、代码图、二维码，一键导出。图片不上传任何服务器。"
+    />
+    <meta name="twitter:image" content="/og.jpg" />
   </head>
   <body>
     <div id="app"></div>

@@ -3,6 +3,7 @@ import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
 import {
   ChevronLeft,
+  ClipboardCopy,
   Download,
   Moon,
   Redo2,
@@ -17,7 +18,7 @@ import { TOOLS } from '@/lib/tools'
 
 const store = useEditorStore()
 const { scene, canUndo, canRedo, isExporting } = storeToRefs(store)
-const { download } = useExporter()
+const { download, copy } = useExporter()
 const { isDark, toggle } = useTheme()
 
 function reset() {
@@ -77,6 +78,10 @@ function reset() {
 
     <span class="mx-1 h-5 w-px" style="background: var(--app-border)" />
 
+    <button class="btn btn-soft btn-md" :disabled="isExporting" title="复制到剪贴板" @click="copy">
+      <ClipboardCopy :size="15" />
+      <span class="hidden xl:inline">复制</span>
+    </button>
     <button class="btn btn-primary btn-md" :disabled="isExporting" @click="download">
       <Download :size="15" />
       {{ isExporting ? '生成中…' : '导出' }}

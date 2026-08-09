@@ -6,17 +6,19 @@ import { highlightCode, tokenStyle, type HighlightResult } from '@/lib/highlight
 const props = defineProps<{ code: CodeSubject; width: number }>()
 
 const result = ref<HighlightResult | null>(null)
-const pending = ref(true)
 
+// grammar/theme loads are async — a slow early run must not overwrite a newer one
+let runSeq = 0
 watchEffect(async () => {
   const { code, lang, theme } = props.code
-  pending.value = true
+  const seq = ++runSeq
+  let next: HighlightResult
   try {
-    result.value = await highlightCode(code, lang, theme)
+    next = await highlightCode(code, lang, theme)
   } catch {
-    result.value = { lines: code.split('\n').map((l) => [{ content: l, offset: 0 } as never]), fg: '#ddd', bg: '#151515' }
+    next = { lines: code.split('\n').map((l) => [{ content: l, offset: 0 } as never]), fg: '#ddd', bg: '#151515' }
   }
-  pending.value = false
+  if (seq === runSeq) result.value = next
 })
 
 const bg = computed(() => result.value?.bg ?? '#151515')

@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useEditorStore } from '@/stores/editor'
-import { FRAMES } from '@/lib/frames'
+import { FRAMES, getFrame } from '@/lib/frames'
 import { DEVICES } from '@/lib/devices'
 import PanelSection from '@/components/ui/PanelSection.vue'
 import SwitchField from '@/components/ui/SwitchField.vue'
@@ -11,6 +12,19 @@ const store = useEditorStore()
 const { scene } = storeToRefs(store)
 
 const GROUPS = ['手机', '平板', '电脑', '手表'] as const
+
+// only surface the switches the active frame actually renders
+const spec = computed(() => getFrame(scene.value.frame.window))
+const deviceActive = computed(() => scene.value.frame.device !== 'none')
+const canControls = computed(
+  () => !deviceActive.value && ['macos', 'browser', 'arc', 'windows'].includes(spec.value.style),
+)
+const canUrl = computed(
+  () => !deviceActive.value && ['browser', 'arc', 'windows'].includes(spec.value.style),
+)
+const canTitle = computed(
+  () => !deviceActive.value && ['macos', 'windows', 'photo'].includes(spec.value.style),
+)
 
 function pickWindow(id: string) {
   scene.value.frame.window = id as never
@@ -54,22 +68,30 @@ function pickDevice(id: string) {
     </div>
   </PanelSection>
 
-  <PanelSection title="窗口内容">
-    <SwitchField v-model="scene.frame.showControls" label="红黄绿按钮" />
-    <SwitchField v-model="scene.frame.showUrl" label="显示地址栏" />
-    <input
-      v-if="scene.frame.showUrl"
-      v-model="scene.frame.url"
-      class="input"
-      placeholder="example.com"
+  <PanelSection v-if="canControls || canUrl || canTitle" title="窗口内容">
+    <SwitchField
+      v-if="canControls"
+      v-model="scene.frame.showControls"
+      :label="spec.style === 'windows' ? '窗口按钮' : '红黄绿按钮'"
     />
-    <SwitchField v-model="scene.frame.showTitle" label="显示标题" />
-    <input
-      v-if="scene.frame.showTitle"
-      v-model="scene.frame.title"
-      class="input"
-      placeholder="窗口标题"
-    />
+    <template v-if="canUrl">
+      <SwitchField v-model="scene.frame.showUrl" label="显示地址栏" />
+      <input
+        v-if="scene.frame.showUrl"
+        v-model="scene.frame.url"
+        class="input"
+        placeholder="example.com"
+      />
+    </template>
+    <template v-if="canTitle">
+      <SwitchField v-model="scene.frame.showTitle" label="显示标题" />
+      <input
+        v-if="scene.frame.showTitle"
+        v-model="scene.frame.title"
+        class="input"
+        placeholder="窗口标题"
+      />
+    </template>
   </PanelSection>
 
   <PanelSection title="设备外壳">

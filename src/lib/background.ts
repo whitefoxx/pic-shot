@@ -103,7 +103,7 @@ export const BG_PRESETS: BgPreset[] = [
   lin('g-royal', '皇家', '明亮', 135, ['#5ee7df', 0], ['#b490ca', 100]),
   lin('g-fire', '火焰', '明亮', 135, ['#f83600', 0], ['#f9d423', 100]),
   lin('g-grape', '葡萄', '明亮', 135, ['#a18cd1', 0], ['#fbc2eb', 100]),
-  lin('g-tropic', '热带', '135', 135, ['#00c6fb', 0], ['#005bea', 100]),
+  lin('g-tropic', '热带', '明亮', 135, ['#00c6fb', 0], ['#005bea', 100]),
   lin('g-mango', '芒果', '明亮', 135, ['#ffe259', 0], ['#ffa751', 100]),
   lin('g-bloom', '花开', '明亮', 135, ['#ee9ca7', 0], ['#ffdde1', 100]),
   lin('g-tri', '三色', '明亮', 135, ['#fccb90', 0], ['#d57eeb', 50], ['#5b86e5', 100]),
@@ -210,16 +210,18 @@ export function patternStyle(bg: Background): Record<string, string> | null {
         ...common,
         'background-image': `repeating-linear-gradient(45deg, ${c} 0 1px, transparent 1px ${s}px)`,
       }
-    case 'cross':
+    case 'cross': {
+      // centred grid lines masked to a disc around each intersection → plus signs
+      const line = `transparent calc(50% - 0.8px), ${c} calc(50% - 0.8px), ${c} calc(50% + 0.8px), transparent calc(50% + 0.8px)`
+      const r = s * 0.18
       return {
         ...common,
-        'background-image': `linear-gradient(${c} 1.5px, transparent 1.5px), linear-gradient(90deg, ${c} 1.5px, transparent 1.5px)`,
+        'background-image': `linear-gradient(to bottom, ${line}), linear-gradient(to right, ${line})`,
         'background-size': `${s}px ${s}px`,
-        'background-position': `center center`,
-        'mask-image': `radial-gradient(circle, black 1.6px, transparent 1.7px)`,
+        'mask-image': `radial-gradient(circle, black ${r}px, transparent ${r + 0.5}px)`,
         'mask-size': `${s}px ${s}px`,
-        'mask-position': 'center center',
       }
+    }
     case 'noise':
       return {
         ...common,

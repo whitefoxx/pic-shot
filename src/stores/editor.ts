@@ -11,6 +11,12 @@ import { clamp, clone, deepMerge, uid } from '@/lib/utils'
 const STORAGE_KEY = 'picshot.scene.v1'
 const EXPORT_KEY = 'picshot.export.v1'
 const MAX_HISTORY = 80
+/**
+ * Undo snapshots are full scene JSON strings; with a pasted screenshot each one
+ * carries the whole base64 image, so 80 entries can mean gigabytes. Cap the
+ * total character count (UTF-16 → ×2 for bytes) and drop the oldest first.
+ */
+const MAX_HISTORY_CHARS = 48_000_000
 
 /** how wide the canvas gets in `auto` mode, before padding */
 const AUTO_MIN = 420
@@ -44,7 +50,7 @@ export const useEditorStore = defineStore('editor', () => {
         const next = JSON.stringify(scene.value)
         if (next === lastSerialized) return
         past.value.push(lastSerialized)
-        if (past.value.length > MAX_HISTORY) past.value.shift()
+        trimHistory(past.value)
         future.value = []
         lastSerialized = next
         try {
@@ -77,10 +83,36 @@ export const useEditorStore = defineStore('editor', () => {
     scene.value = JSON.parse(s)
     lastSerialized = s
     selectedAnnotation.value = null
+    // the watcher is suspended, so persist the restored state ourselves —
+    // otherwise a reload after undo silently resurrects the undone version
+    try {
+      localStorage.setItem(STORAGE_KEY, s)
+    } catch {
+      /* quota — ignore */
+    }
     setTimeout(() => (suspend = false), 0)
   }
 
+  /**
+   * Commit any change still sitting in the debounce window. Without this an
+   * undo issued right after an edit skips that edit entirely — the snapshot
+   * only lands 320ms after the last change.
+   */
+  function flushPending() {
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+    const next = JSON.stringify(scene.value)
+    if (next === lastSerialized) return
+    past.value.push(lastSerialized)
+    trimHistory(past.value)
+    future.value = []
+    lastSerialized = next
+  }
+
   function undo() {
+    flushPending()
     const prev = past.value.pop()
     if (!prev) return
     future.value.push(JSON.stringify(scene.value))
@@ -88,9 +120,11 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function redo() {
+    flushPending()
     const next = future.value.pop()
     if (!next) return
     past.value.push(JSON.stringify(scene.value))
+    trimHistory(past.value)
     applySerialized(next)
   }
 
@@ -201,10 +235,18 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function resetScene(tool?: ToolId) {
+    flushPending()
     past.value.push(JSON.stringify(scene.value))
+    trimHistory(past.value)
     future.value = []
     scene.value = createScene(tool ?? scene.value.tool)
     lastSerialized = JSON.stringify(scene.value)
+    // the debounced watcher sees next === lastSerialized and skips the write
+    try {
+      localStorage.setItem(STORAGE_KEY, lastSerialized)
+    } catch {
+      /* quota — ignore */
+    }
   }
 
   function setTool(tool: ToolId) {
@@ -219,7 +261,7 @@ export const useEditorStore = defineStore('editor', () => {
       scene.value.frame.device = 'iphone-16-pro'
       scene.value.frame.window = 'none'
     }
-    if (tool === 'code' || tool === 'social' || tool === 'qr') {
+    if (tool === 'code' || tool === 'social' || tool === 'qr' || tool === 'canvas') {
       scene.value.frame.window = 'none'
       scene.value.frame.device = 'none'
     }
@@ -362,6 +404,14 @@ export const useEditorStore = defineStore('editor', () => {
     reorderAnnotation,
   }
 })
+
+function trimHistory(list: string[]) {
+  let total = 0
+  for (const s of list) total += s.length
+  while (list.length > MAX_HISTORY || (total > MAX_HISTORY_CHARS && list.length > 1)) {
+    total -= list.shift()!.length
+  }
+}
 
 function loadScene(): Scene {
   try {

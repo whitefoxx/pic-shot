@@ -7,7 +7,9 @@ const props = defineProps<{ watermark: Watermark; canvasW: number }>()
 const k = computed(() => props.canvasW / 1000)
 
 const anchor = computed(() => {
-  const [v, h] = props.watermark.position.split('-')
+  // 'center' is the only single-word position — treat it as middle-center
+  const parts = props.watermark.position.split('-')
+  const [v, h] = parts.length === 1 ? ['middle', 'center'] : parts
   const m = `${props.watermark.margin * k.value}px`
   const style: Record<string, string> = {}
   if (v === 'top') style.top = m

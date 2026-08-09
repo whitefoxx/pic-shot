@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { ArrowRight, Github, Moon, ShieldCheck, Sun, Zap } from 'lucide-vue-next'
+import { ArrowRight, Moon, ShieldCheck, Sun, Zap } from 'lucide-vue-next'
 import { TOOLS } from '@/lib/tools'
 import { useTheme } from '@/composables/useTheme'
 
@@ -39,14 +39,6 @@ const HIGHLIGHTS = [
       <button class="btn btn-ghost btn-sm !px-2" @click="toggle">
         <component :is="isDark ? Sun : Moon" :size="16" />
       </button>
-      <a
-        class="btn btn-ghost btn-sm !px-2"
-        href="https://github.com"
-        target="_blank"
-        rel="noreferrer"
-      >
-        <Github :size="16" />
-      </a>
       <RouterLink to="/editor/screenshot" class="btn btn-primary btn-md">开始使用</RouterLink>
     </header>
 

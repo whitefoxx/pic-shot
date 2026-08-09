@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import type { Annotation } from '@/types'
 import { clamp, withAlpha } from '@/lib/utils'
 
@@ -22,6 +22,27 @@ const root = ref<HTMLElement | null>(null)
 const k = computed(() => props.canvasW / 1000)
 
 const editingId = ref<string | null>(null)
+/**
+ * Text shown while a node is being edited. Binding `a.text` directly would
+ * re-render the contenteditable on every keystroke and throw the caret back to
+ * the start, so during an edit the template renders this frozen snapshot and
+ * the DOM itself is the source of truth until blur.
+ */
+const editSnapshot = ref('')
+
+async function beginEdit(a: Annotation, ev: Event) {
+  if (!props.interactive || a.kind !== 'text') return
+  const host = ev.currentTarget as HTMLElement
+  editSnapshot.value = a.text
+  editingId.value = a.id
+  // the div only becomes contenteditable on the next render — focus it
+  // ourselves, otherwise keystrokes keep going to the window
+  await nextTick()
+  const el = host.querySelector<HTMLElement>('[contenteditable]')
+  if (!el) return
+  el.focus()
+  window.getSelection()?.selectAllChildren(el)
+}
 
 function box(a: Annotation) {
   const left = Math.min(a.x, a.x + a.w)
@@ -98,7 +119,10 @@ type DragMode = 'move' | 'p1' | 'p2' | 'nw' | 'ne' | 'sw' | 'se'
 function startDrag(ev: PointerEvent, a: Annotation, mode: DragMode) {
   if (!props.interactive) return
   ev.stopPropagation()
-  ev.preventDefault()
+  // NO preventDefault here: cancelling the pointerdown suppresses the synthetic
+  // click/dblclick that selection and text editing rely on. Text selection is
+  // prevented by `select-none` on the wrapper instead.
+  emit('select', a.id)
   const rect = root.value?.getBoundingClientRect()
   if (!rect) return
   const startX = ev.clientX
@@ -165,15 +189,18 @@ const HANDLES: { mode: DragMode; cls: string; cursor: string }[] = [
 </script>
 
 <template>
-  <div ref="root" class="absolute inset-0" :class="interactive ? '' : 'pointer-events-none'">
+  <!-- the layer itself must stay transparent to the pointer: it sits above the
+       subject, and an auto hit-box here would swallow every subject drag -->
+  <div ref="root" class="pointer-events-none absolute inset-0">
     <div
       v-for="a in annotations"
       :key="a.id"
-      class="absolute"
-      :class="interactive ? 'cursor-move' : 'pointer-events-none'"
+      class="absolute select-none"
+      :class="interactive ? 'pointer-events-auto cursor-move' : ''"
       :style="wrapStyle(a)"
       @pointerdown="startDrag($event, a, 'move')"
-      @click.stop="interactive && emit('select', a.id)"
+      @dblclick="beginEdit(a, $event)"
+      @click.stop
     >
       <!-- ── rect / ellipse / highlight ─────────────── -->
       <div
@@ -235,6 +262,7 @@ const HANDLES: { mode: DragMode; cls: string; cursor: string }[] = [
         v-else-if="a.kind === 'image' && a.src"
         :src="a.src"
         class="h-full w-full object-contain"
+        draggable="false"
         alt=""
       />
 
@@ -261,6 +289,7 @@ const HANDLES: { mode: DragMode; cls: string; cursor: string }[] = [
           :contenteditable="interactive && editingId === a.id"
           spellcheck="false"
           class="outline-none"
+          :class="editingId === a.id ? 'cursor-text select-text' : ''"
           :style="{
             color: a.color,
             fontSize: `${a.fontSize * k}px`,
@@ -280,12 +309,12 @@ const HANDLES: { mode: DragMode; cls: string; cursor: string }[] = [
             textShadow:
               a.background === 'transparent' ? `0 ${2 * k}px ${8 * k}px rgba(0,0,0,.35)` : undefined,
           }"
-          @dblclick="interactive && (editingId = a.id)"
           @blur="editingId = null"
           @input="onTextInput($event, a)"
           @pointerdown="editingId === a.id && $event.stopPropagation()"
+          @keydown.esc.stop="($event.target as HTMLElement).blur()"
         >
-          {{ a.text }}
+          {{ editingId === a.id ? editSnapshot : a.text }}
         </div>
       </div>
 

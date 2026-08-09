@@ -66,6 +66,11 @@ function onKey(e: KeyboardEvent) {
     store.removeAnnotation(selectedAnnotation.value)
     return
   }
+  if (mod && e.key.toLowerCase() === 'd' && selectedAnnotation.value) {
+    e.preventDefault()
+    store.duplicateAnnotation(selectedAnnotation.value)
+    return
+  }
   if (e.key === 'Escape') {
     selectedAnnotation.value = null
     return

@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import {
   ArrowUpRight,
+  ChevronDown,
+  ChevronUp,
   Circle,
   Copy,
   Droplets,
@@ -118,10 +120,25 @@ function setRedactMode(a: Annotation, mode: string) {
           {{ TOOLS.find((t) => t.kind === a.kind)?.label }}
           <span v-if="a.text" style="color: var(--app-text-faint)">· {{ a.text.slice(0, 12) }}</span>
         </span>
-        <button class="btn btn-ghost btn-sm !px-1" @click.stop="store.duplicateAnnotation(a.id)">
+        <!-- 列表倒序展示（最上层在最前），dir=1 = 往数组尾部 = 往上一层 -->
+        <button
+          class="btn btn-ghost btn-sm !px-1"
+          title="上移一层"
+          @click.stop="store.reorderAnnotation(a.id, 1)"
+        >
+          <ChevronUp :size="12" />
+        </button>
+        <button
+          class="btn btn-ghost btn-sm !px-1"
+          title="下移一层"
+          @click.stop="store.reorderAnnotation(a.id, -1)"
+        >
+          <ChevronDown :size="12" />
+        </button>
+        <button class="btn btn-ghost btn-sm !px-1" title="复制" @click.stop="store.duplicateAnnotation(a.id)">
           <Copy :size="12" />
         </button>
-        <button class="btn btn-ghost btn-sm !px-1" @click.stop="store.removeAnnotation(a.id)">
+        <button class="btn btn-ghost btn-sm !px-1" title="删除" @click.stop="store.removeAnnotation(a.id)">
           <Trash2 :size="12" />
         </button>
       </div>

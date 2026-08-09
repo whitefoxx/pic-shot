@@ -39,7 +39,7 @@ function resetTransform() {
 
 <template>
   <PanelSection title="布局">
-    <SliderField v-model="scene.transform.padding" label="外边距" :min="0" :max="40" unit="%" :reset="8" />
+    <SliderField v-model="scene.transform.padding" label="外边距" :min="0" :max="40" unit="%" :reset="9" />
     <SliderField v-model="scene.transform.radius" label="圆角" :min="0" :max="60" unit="px" :reset="12" />
     <SliderField v-model="scene.transform.scale" label="缩放" :min="20" :max="200" unit="%" :reset="100" />
     <div class="grid grid-cols-2 gap-2">

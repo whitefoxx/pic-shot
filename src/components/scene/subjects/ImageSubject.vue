@@ -28,7 +28,9 @@ const filter = computed(() => {
   return parts.join(' ') || undefined
 })
 
-const transform = computed(() => {
+// flip the cropped viewport, not the enlarged source image — flipping the img
+// itself would slide a different region of the original under the crop window
+const flip = computed(() => {
   const t: string[] = []
   if (props.image.flipX) t.push('scaleX(-1)')
   if (props.image.flipY) t.push('scaleY(-1)')
@@ -48,7 +50,10 @@ const inner = computed(() => {
 </script>
 
 <template>
-  <div class="relative overflow-hidden" :style="{ width: `${width}px`, height: `${height}px` }">
+  <div
+    class="relative overflow-hidden"
+    :style="{ width: `${width}px`, height: `${height}px`, transform: flip }"
+  >
     <img
       v-if="src"
       :src="src"
@@ -62,7 +67,6 @@ const inner = computed(() => {
         maxWidth: 'none',
         maxHeight: 'none',
         filter,
-        transform,
         imageRendering: pixelBlocks ? 'pixelated' : undefined,
       }"
     />

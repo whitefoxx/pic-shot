@@ -165,8 +165,13 @@ function applyPatch(patch: Partial<Background>) {
         { value: 'radial', label: '径向' },
         { value: 'mesh', label: '网格' },
         { value: 'image', label: '图片' },
+        { value: 'transparent', label: '透明' },
       ]"
     />
+
+    <p v-if="bg.kind === 'transparent'" class="text-[11.5px] leading-relaxed" style="color: var(--app-text-faint)">
+      画布不带底色，导出 PNG / WebP 保留透明，JPG 会变白底。
+    </p>
 
     <template v-if="bg.kind === 'solid'">
       <ColorField v-model="bg.color" label="颜色" />
@@ -257,6 +262,7 @@ function applyPatch(patch: Partial<Background>) {
         { value: 'dots', label: '圆点' },
         { value: 'grid', label: '网格' },
         { value: 'lines', label: '斜线' },
+        { value: 'cross', label: '十字' },
         { value: 'noise', label: '噪点' },
       ]"
     />

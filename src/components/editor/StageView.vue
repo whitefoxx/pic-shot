@@ -87,6 +87,7 @@ function onDrop(e: DragEvent) {
 }
 
 function onPaste(e: ClipboardEvent) {
+  if (cropping.value) return
   const target = e.target as HTMLElement | null
   if (target && /input|textarea/i.test(target.tagName)) return
   if (target?.isContentEditable) return
@@ -179,6 +180,7 @@ function onWheel(e: WheelEvent) {
     @dragleave="dragOver = false"
     @drop.prevent="onDrop"
     @pointerdown="onPanStart"
+    @click.self="selectedAnnotation = null"
     @wheel="onWheel"
   >
     <!-- subtle grid -->
@@ -251,9 +253,9 @@ function onWheel(e: WheelEvent) {
 
     <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFile" />
 
-    <!-- zoom readout -->
+    <!-- zoom readout (above the empty-state overlay so it stays clickable) -->
     <div
-      class="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full px-1 py-1 text-[11px] backdrop-blur"
+      class="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full px-1 py-1 text-[11px] backdrop-blur"
       style="background: var(--app-panel); border: 1px solid var(--app-border)"
     >
       <button class="btn btn-ghost btn-sm !h-6 !px-2" @click="zoom = clamp((zoom || fit) * 0.9, 0.05, 4)">

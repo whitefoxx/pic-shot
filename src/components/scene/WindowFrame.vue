@@ -103,7 +103,7 @@ const LIGHTS = ['#ff5f57', '#febc2e', '#28c840']
       class="flex items-center"
       :style="{ height: `${barH}px`, padding: `0 ${14 * u}px`, gap: `${12 * u}px` }"
     >
-      <div class="flex shrink-0" :style="{ gap: `${8 * u}px` }">
+      <div v-if="frame.showControls" class="flex shrink-0" :style="{ gap: `${8 * u}px` }">
         <span
           v-for="c in LIGHTS"
           :key="c"
@@ -155,7 +155,11 @@ const LIGHTS = ['#ff5f57', '#febc2e', '#28c840']
       class="flex items-center justify-between"
       :style="{ height: `${barH}px`, padding: `0 ${13 * u}px` }"
     >
-      <div class="flex items-center" :style="{ gap: `${6 * u}px` }">
+      <!-- visibility (not v-if) keeps the centred url from drifting sideways -->
+      <div
+        class="flex items-center"
+        :style="{ gap: `${6 * u}px`, visibility: frame.showControls ? 'visible' : 'hidden' }"
+      >
         <span
           v-for="c in LIGHTS"
           :key="c"
@@ -182,7 +186,7 @@ const LIGHTS = ['#ff5f57', '#febc2e', '#28c840']
       <span class="truncate" :style="{ fontSize: `${12.5 * u}px`, color: surface.fg }">
         {{ frame.showTitle ? frame.title : frame.showUrl ? frame.url : '' }}
       </span>
-      <div class="flex items-center" :style="{ height: '100%' }">
+      <div v-if="frame.showControls" class="flex items-center" :style="{ height: '100%' }">
         <span
           v-for="(d, i) in ['M2 7h10', 'M2.5 2.5h9v9h-9z', 'M2.5 2.5l9 9M11.5 2.5l-9 9']"
           :key="i"
