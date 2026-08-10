@@ -1,10 +1,33 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { ArrowRight, Moon, ShieldCheck, Sun, Zap } from 'lucide-vue-next'
 import { TOOLS } from '@/lib/tools'
 import { useTheme } from '@/composables/useTheme'
+import { useWebMcp } from '@/composables/useWebMcp'
+import { choice, fieldsToSchema } from '@/lib/webmcp/schema'
 
 const { isDark, toggle } = useTheme()
+const router = useRouter()
+
+// The landing page has no canvas, so the editor's tools would be dead ends
+// here. Expose the one thing that is actually actionable: the way in.
+useWebMcp(() => [
+  {
+    name: 'open_editor',
+    title: '打开 PicShot 编辑器',
+    description:
+      '进入 PicShot 编辑器，选择要做哪一类图。进去之后会出现一整套编辑工具（载入图片、换背景外壳、加标注、导出 PNG 和视频）。screenshot=截图美化；device=设备套壳；code=代码配图；social=社交帖截图；qr=二维码；canvas=空白画布。',
+    inputSchema: fieldsToSchema(
+      { tool: choice('要打开哪一类图的编辑器', TOOLS.map((t) => t.id)) },
+      ['tool'],
+    ),
+    async execute(input) {
+      const tool = String(input.tool)
+      await router.push(`/editor/${tool}`)
+      return { opened: tool, hint: '编辑器工具已就绪，先调用 get_editor_state 看当前状态' }
+    },
+  },
+])
 
 const HIGHLIGHTS = [
   { icon: ShieldCheck, title: '图片不出浏览器', desc: '没有上传、没有后端，截图只在本机内存里跑完全程。' },

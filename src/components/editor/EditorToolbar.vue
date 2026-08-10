@@ -15,6 +15,7 @@ import { useEditorStore } from '@/stores/editor'
 import { useExporter } from '@/composables/useExporter'
 import { useTheme } from '@/composables/useTheme'
 import { TOOLS } from '@/lib/tools'
+import WebMcpStatus from './WebMcpStatus.vue'
 
 const store = useEditorStore()
 const { scene, canUndo, canRedo, isExporting } = storeToRefs(store)
@@ -75,6 +76,8 @@ function reset() {
     <button class="btn btn-ghost btn-sm !px-2" title="切换明暗" @click="toggle">
       <component :is="isDark ? Sun : Moon" :size="15" />
     </button>
+
+    <WebMcpStatus />
 
     <span class="mx-1 h-5 w-px" style="background: var(--app-border)" />
 

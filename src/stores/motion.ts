@@ -15,6 +15,16 @@ import { useEditorStore } from './editor'
 
 const VIDEO_KEY = 'picshot.video.v1'
 
+export interface VideoResult {
+  fileName: string
+  format: VideoSettings['format']
+  bytes: number
+  width: number
+  height: number
+  durationSeconds: number
+  fps: number
+}
+
 /**
  * Playback + video export.
  *
@@ -137,7 +147,10 @@ export const useMotionStore = defineStore('motion', () => {
     active.value = true
     timeline.pause()
     playing.value = false
-    timeline.time(Math.max(0, Math.min(timeline.duration(), t)), true)
+    // NOT `time(t, true)`: suppressing events skips onUpdate, which is what
+    // publishes the new pose to Vue — the timeline would move while the stage
+    // and the time readout stayed on the previous frame
+    timeline.time(Math.max(0, Math.min(timeline.duration(), t)))
   }
 
   /** back to the static scene — what the image exporter and the panels show */
@@ -150,8 +163,8 @@ export const useMotionStore = defineStore('motion', () => {
 
   // -- video export ---------------------------------------------------------
 
-  async function exportVideo(): Promise<boolean> {
-    if (exporting.value) return false
+  async function exportVideo(): Promise<VideoResult | null> {
+    if (exporting.value) return null
     exporting.value = true
     progress.value = 0
     progressLabel.value = '准备画面…'
@@ -191,8 +204,17 @@ export const useMotionStore = defineStore('motion', () => {
         },
       })
 
-      await saveVideo(blob, videoFileName(editor.exportSettings.fileName, videoSettings.value.format))
-      return true
+      const fileName = videoFileName(editor.exportSettings.fileName, videoSettings.value.format)
+      await saveVideo(blob, fileName)
+      return {
+        fileName,
+        format: videoSettings.value.format,
+        bytes: blob.size,
+        width: outSize.value.w,
+        height: outSize.value.h,
+        durationSeconds: Math.round(totalDuration.value * 100) / 100,
+        fps: videoSettings.value.fps,
+      }
     } finally {
       staging.value = false
       exporting.value = false
